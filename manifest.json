@@ -1,0 +1,17 @@
+{
+  "name": "熱量日記 — 飲食與健康管理",
+  "short_name": "熱量日記",
+  "description": "黑金高級感熱量、三大營養素、211 餐盤與 AI 拍照辨識紀錄 App",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
