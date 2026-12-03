@@ -59,7 +59,7 @@ let state = {
 // AI 設定只存於本機裝置瀏覽器（不進 data.json 備份檔，避免外流 API Key）
 let aiConfig = {
   apiKey: "",
-  model: "gemini-3.8-flash",
+  model: "gemini-3.5-flash-lite",
 };
 
 let selectedDate = formatDate(new Date());
@@ -328,12 +328,25 @@ async function analyzeMealPhotoWithGemini(base64Jpeg) {
   "advice": "一句25字以內的台灣繁體中文營養建議"
 }`;
 
-  const modelsToTry = [aiConfig.model, aiConfig.model === "gemini-3.8-flash" ? "gemini-3.6-flash" : "gemini-3.8-flash"];
+  // 自動防塞車備援鏈：優先使用者選定模型，遇到 503/滿載 自動無縫切換不塞車模型
+  const rawList = [
+    aiConfig.model,
+    "gemini-3.5-flash-lite",
+    "gemini-3.6-flash",
+    "gemini-3.8-flash",
+    "gemini-3.1-flash-lite",
+  ];
+  const modelsToTry = [...new Set(rawList.filter(Boolean))];
   el.aiStatusText.textContent = "✨ AI 正在分析餐點熱量與營養素...";
   el.reAnalyzeBtn.disabled = true;
 
   let lastErr = "辨識失敗";
-  for (const modelName of modelsToTry) {
+  for (let i = 0; i < modelsToTry.length; i++) {
+    const modelName = modelsToTry[i];
+    if (i > 0) {
+      el.aiStatusText.textContent = `⏳ 尖峰時段塞車，自動切換備援模型 (${modelName})...`;
+      await new Promise((r) => setTimeout(r, 600));
+    }
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(aiConfig.apiKey)}`;
       const res = await fetch(url, {
@@ -384,7 +397,10 @@ async function analyzeMealPhotoWithGemini(base64Jpeg) {
     }
   }
 
-  el.aiStatusText.textContent = `⚠️ AI 辨識失敗：${lastErr}（仍可手動填寫並保留照片）`;
+  const friendlyErr = /high demand|overloaded|503|quota|429/i.test(lastErr)
+    ? "Google 伺服器目前全員尖峰塞車，請等 10～20 秒再點下方按鈕重試"
+    : lastErr;
+  el.aiStatusText.textContent = `⚠️ AI 辨識失敗：${friendlyErr}（仍可手動填寫並保留照片）`;
   el.reAnalyzeBtn.disabled = false;
 }
 
